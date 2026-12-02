@@ -138,7 +138,35 @@ main { min-width: 0; padding: 6px 0 64px; }
 .src { font-weight: 600; color: var(--text); }
 .tag { color: var(--c, var(--s-other)); background: color-mix(in srgb, var(--c, var(--s-other)) 13%, transparent);
   border-radius: 4px; padding: 0 6px; font-size: 11px; font-weight: 700; white-space: nowrap; }
-.new { color: var(--accent); font-weight: 700; font-size: 11px; }
+/* 新着: 前回見たあとに届いた記事の印 */
+.new { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; margin-right: -2px; }
+.lang { font-family: var(--num); font-size: 10px; font-weight: 600; letter-spacing: .04em; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; line-height: 15px; }
+/* 同じ話題の他サイトの記事 */
+.also { position: relative; z-index: 1; font-size: 12px; color: var(--muted); margin-top: 5px; display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.also a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--line); }
+.also a:hover { border-bottom-color: var(--text); }
+.also a.seen { color: var(--read); }
+/* いま話題 */
+.hot { margin: 10px 0 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 4px 16px 2px; }
+.hot h2 { margin: 10px 0 0; font-size: 13px; font-weight: 700; color: var(--accent); display: flex; align-items: center; gap: 6px; }
+.hot h2::before { content: ""; width: 14px; height: 6px; border-radius: 1px;
+  background: repeating-linear-gradient(90deg, var(--accent) 0 3.5px, transparent 3.5px 7px); }
+.hot .item:last-child { border-bottom: 0; }
+.hot .thumb { width: 104px; height: 64px; }
+/* 日付の区切り */
+.day { margin: 0; padding: 18px 0 6px; font-size: 13px; font-weight: 700; color: var(--muted); border-bottom: 2px solid var(--line); }
+/* よく見るキーワード */
+.saved-row { display: flex; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: none; padding: 10px 0 2px; }
+.saved-row::-webkit-scrollbar { display: none; }
+.saved-row span { font-size: 12px; color: var(--muted); flex: none; }
+.saved-row button { flex: none; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 3px 12px; font-size: 13px; cursor: pointer; }
+.saved-row button:hover { border-color: var(--text); }
+.saved-row button.on { background: var(--text); color: var(--surface); border-color: var(--text); }
+.saved-edit { flex: 1 1 100%; }
+#savedEdit { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; min-height: 26px; }
+#savedEdit small { font-size: 12px; }
+.chip.add { padding: 2px 11px; background: none; border-style: dashed; }
 .item a.title { display: block; color: var(--text); text-decoration: none; font-weight: 650; font-size: 16.5px; line-height: 1.45; margin: 4px 0 3px; overflow-wrap: anywhere; }
 .item a.title:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .item a.title::after { content: ""; position: absolute; inset: 0; }  /* 行のどこを押しても記事を開く */
@@ -179,7 +207,7 @@ main { min-width: 0; padding: 6px 0 64px; }
 .ptext { font-size: 13.5px; margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ptext a { color: var(--accent); text-decoration: none; }
 .ptext a:hover { text-decoration: underline; }
-.pimg { display: block; width: 100%; max-height: 200px; object-fit: cover; border-radius: 8px; margin-top: 8px; background: var(--chip); }
+.pimg { display: block; width: 100%; max-height: 132px; object-fit: cover; border-radius: 8px; margin-top: 8px; background: var(--chip); }
 .pcard { display: flex; gap: 8px; margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
   color: var(--text); text-decoration: none; font-size: 12px; background: var(--surface); }
 .pcard img { width: 64px; height: 64px; object-fit: cover; flex: none; }
@@ -264,6 +292,9 @@ main { min-width: 0; padding: 6px 0 64px; }
   .top { gap: 10px; }
   .logo { font-size: 19px; }
   .thumb { width: 88px; height: 60px; }
+  .hot { padding: 2px 12px 0; }
+  .hot .thumb { width: 72px; height: 52px; }
+  .hot .item a.title { font-size: 15px; }
   .desc { display: none; }
   .item a.title { font-size: 16px; }
   .next-board { grid-template-columns: 1fr auto; padding: 12px 14px; gap: 2px 12px; }
@@ -296,6 +327,7 @@ main { min-width: 0; padding: 6px 0 64px; }
   </div>
   <div class="filters" id="filters" role="dialog" aria-label="絞り込み・検索">
     <label class="field search"><span>キーワード</span><input type="search" id="q" placeholder="ドライバー・チーム・サーキット名など"></label>
+    <div class="field saved-edit"><span>よく見るキーワード（記事一覧の上からワンタップで絞り込めます）</span><div id="savedEdit"></div></div>
     <div class="field"><span>言語</span>
       <div class="seg" id="lang"><button data-v="all" class="on">すべて</button><button data-v="ja">日本語</button><button data-v="en">English</button></div>
     </div>
@@ -436,8 +468,76 @@ function load() {
     } catch (e) { errors.push(`${f.name}（${f.cat}）: ${e.message}`); }
   }
   items = [...seen.values()].sort((a, b) => (b.date || 0) - (a.date || 0));
+  groupTopics(items);
   updateLabel();
   return true;
+}
+
+// ---- 同じ話題の記事をまとめる ----
+// 見出しの単語（日本語は 2 文字ずつ）を比べ、珍しい語ほど重く数える。
+// 同じ言語・同じカテゴリー・48 時間以内・別のサイトで、似ている度合いが 0.5 以上なら同じ話題にする
+const STOPWORDS = new Set(("a an the and or of to in on at for with from by as is are was were be been has have had it its this that these those " +
+  "after before over into about up down out off than then but not no new says say said will would could should can may might just more most " +
+  "what why how who when where which first last next one two three four five his her their they he she we you i vs v amid ahead set gets get " +
+  "make makes made").split(" "));
+function titleTokens(title) {
+  const t = title.normalize("NFKC").toLowerCase(), out = new Set();
+  for (const w of t.match(/[a-z0-9][a-z0-9'’\-]*[a-z0-9]|[a-z0-9]/g) || []) {
+    let x = w.replace(/['’]s$/, "").replace(/['’]/g, "");
+    if (x.length > 3 && x.endsWith("s") && !x.endsWith("ss")) x = x.slice(0, -1);
+    if (x.length < 2 || STOPWORDS.has(x) || /^\d{1,2}$/.test(x)) continue;
+    out.add(x);
+  }
+  for (const run of t.match(/[\u30a0-\u30ff\u4e00-\u9fff\u3005]{2,}/g) || [])
+    for (let k = 0; k + 1 < run.length; k++) out.add(run.slice(k, k + 2));
+  return out;
+}
+function groupTopics(list) {
+  const toks = list.map(i => titleTokens(i.title));
+  const df = new Map();
+  for (const ts of toks) for (const w of ts) df.set(w, (df.get(w) || 0) + 1);
+  const idf = w => Math.log(list.length / (df.get(w) || 1));
+  const weight = toks.map(ts => { let t = 0; for (const w of ts) t += idf(w); return t || 1; });
+  const groups = [];  // 新しい順。groups[g] = 記事の番号の配列（先頭が最新）
+  list.forEach((it, i) => {
+    let best = -1, bestSim = 0;
+    for (let g = groups.length - 1; g >= 0; g--) {
+      const lead = list[groups[g][0]];
+      if (!it.date || !lead.date) continue;
+      if (lead.date - it.date > 48 * 3600e3) break;  // これより前のまとまりはもっと新しい
+      if (lead.lang !== it.lang) continue;
+      if (groups[g].some(m => list[m].source === it.source)) continue;
+      for (const m of groups[g]) {
+        if (!list[m].cats.some(c => it.cats.includes(c))) continue;
+        let inter = 0;
+        for (const w of toks[i]) if (toks[m].has(w)) inter += idf(w);
+        const sim = inter / Math.sqrt(weight[i] * weight[m]);
+        if (sim > bestSim) { bestSim = sim; best = g; }
+      }
+    }
+    if (best >= 0 && bestSim >= 0.5) groups[best].push(i); else groups.push([i]);
+  });
+  groups.forEach((g, n) => { for (const m of g) list[m].topic = n; });
+  topicLinks = groups.map(g => g.map(m => list[m].link));
+}
+let topicLinks = [];  // 話題の番号 → その話題の全記事のリンク（絞り込みに関係なく既読を判定する）
+
+// 絞り込んだ記事を話題ごとにまとめる（新しい順。既読の話題は「既読を隠す」で隠す）
+function topicsOf(list) {
+  const map = new Map(), out = [];
+  for (const i of list) {
+    let t = map.get(i.topic);
+    if (!t) { t = { items: [] }; map.set(i.topic, t); out.push(t); }
+    t.items.push(i);
+  }
+  for (const t of out) {
+    t.lead = t.items[0];
+    t.cats = [...new Set(t.items.flatMap(i => i.cats))];
+    t.read = (topicLinks[t.lead.topic] || t.items.map(i => i.link)).some(l => readSet.has(l));
+    t.img = (t.items.find(i => i.img && /^https?:/.test(i.img)) || {}).img;
+    t.isNew = !t.read && !!prevVisit && t.items.some(i => i.date && i.date > prevVisit);
+  }
+  return state.hideRead ? out.filter(t => !t.read) : out;
 }
 
 function updateLabel() {
@@ -466,14 +566,13 @@ function baseFiltered() {
   return items.filter(i =>
     (state.lang === "all" || i.lang === state.lang) &&
     (state.source === "all" || i.source === state.source) &&
-    (!state.hideRead || !readSet.has(i.link)) &&
     (!q || (i.title + " " + i.desc).toLowerCase().includes(q)));
 }
 
-function renderTabs(base) {
+function renderTabs(topics) {
   const counts = {};
-  for (const i of base) for (const c of i.cats) counts[c] = (counts[c] || 0) + 1;
-  drawTabs(counts, base.length);
+  for (const t of topics) for (const c of t.cats) counts[c] = (counts[c] || 0) + 1;
+  drawTabs(counts, topics.length);
 }
 
 function drawTabs(counts, total) {
@@ -621,6 +720,114 @@ function renderSources() {
   $("source").value = state.source;
 }
 
+// 話題 1 つぶんの行。同じ話題の他サイトの記事は「ほか N 件」に並べる
+function markRead(links, row) {
+  for (const l of links) readSet.add(l);
+  store.set("msr.read", [...readSet].slice(-3000));
+  if (row) { row.classList.add("read"); row.querySelector(".new")?.remove(); }
+}
+function topicRow(t, hot) {
+  const i = t.lead;
+  const row = document.createElement("article");
+  row.className = "item" + (t.read ? " read" : "") + (hot ? " hot-item" : "");
+  row.dataset.cat = (state.cat !== "all" && t.cats.includes(state.cat)) ? state.cat : t.cats[0];
+  const body = document.createElement("div");
+  body.className = "body";
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  if (t.isNew) {
+    const nw = document.createElement("span"); nw.className = "new"; nw.title = "前回見たあとに届いた記事"; nw.setAttribute("aria-label", "新着");
+    meta.appendChild(nw);
+  }
+  const src = document.createElement("span"); src.className = "src"; src.textContent = i.source; meta.appendChild(src);
+  if (i.lang === "en" && state.lang !== "en") {
+    const l = document.createElement("span"); l.className = "lang"; l.textContent = "EN"; l.title = "英語の記事"; meta.appendChild(l);
+  }
+  if (state.cat === "all" || t.cats.length > 1)
+    for (const c of t.cats) { const g = document.createElement("span"); g.className = "tag"; g.dataset.cat = c; g.textContent = CAT_LABEL[c]; meta.appendChild(g); }
+  const tm = document.createElement("span"); tm.textContent = ago(i.date);
+  if (i.date) tm.title = i.date.toLocaleString("ja-JP");
+  meta.appendChild(tm);
+  const a = document.createElement("a");
+  a.className = "title"; a.href = i.link; a.target = "_blank"; a.rel = "noopener"; a.textContent = i.title;
+  a.onclick = () => markRead([i.link], row);
+  body.append(meta, a);
+  if (i.desc && !hot) { const d = document.createElement("div"); d.className = "desc"; d.textContent = i.desc; body.appendChild(d); }
+  if (t.items.length > 1) {
+    const also = document.createElement("div"); also.className = "also";
+    also.append(`ほか ${t.items.length - 1} 件：`);
+    for (const o of t.items.slice(1)) {
+      const l = document.createElement("a");
+      l.href = o.link; l.target = "_blank"; l.rel = "noopener"; l.textContent = o.source; l.title = o.title;
+      if (readSet.has(o.link)) l.className = "seen";
+      l.onclick = () => { markRead([o.link], row); l.className = "seen"; };
+      also.appendChild(l);
+    }
+    body.appendChild(also);
+  }
+  row.appendChild(body);
+  if (t.img) {
+    const img = document.createElement("img");
+    img.className = "thumb"; img.loading = "lazy"; img.src = t.img; img.alt = ""; img.referrerPolicy = "no-referrer";
+    img.onerror = () => img.remove();
+    row.appendChild(img);
+  }
+  return row;
+}
+
+// 日付の区切り（日本時間で「今日」「昨日」「12月1日（月）」）
+function dayLabel(ymd) {
+  const today = todayJST();
+  const y = fmtYmd.format(new Date(Date.now() - 86400000));
+  if (ymd === today) return "今日";
+  if (ymd === y) return "昨日";
+  const p = dayParts(ymd);
+  return `${p.md}（${p.wd}）`;
+}
+
+// ---- よく見るキーワード（ワンタップで絞り込み） ----
+let savedWords = store.get("msr.saved", []);
+function saveWords() { store.set("msr.saved", savedWords); renderSavedEdit(); }
+function useWord(w) {
+  state.q = state.q === w ? "" : w;
+  $("q").value = state.q; state.limit = 60;
+  render(); window.scrollTo(0, 0);
+}
+function renderSavedRow() {
+  if (!savedWords.length) return null;
+  const row = document.createElement("div"); row.className = "saved-row";
+  const lab = document.createElement("span"); lab.textContent = "よく見る"; row.appendChild(lab);
+  for (const w of savedWords) {
+    const b = document.createElement("button");
+    b.textContent = w; b.className = state.q === w ? "on" : "";
+    b.setAttribute("aria-pressed", state.q === w);
+    b.onclick = () => useWord(w);
+    row.appendChild(b);
+  }
+  return row;
+}
+function renderSavedEdit() {
+  const box = $("savedEdit");
+  box.innerHTML = "";
+  for (const w of savedWords) {
+    const c = document.createElement("button");
+    c.className = "chip"; c.title = "登録を外す"; c.append(w);
+    const x = document.createElement("span"); x.textContent = "×"; x.setAttribute("aria-hidden", "true"); c.appendChild(x);
+    c.onclick = () => { savedWords = savedWords.filter(v => v !== w); saveWords(); render(); };
+    box.appendChild(c);
+  }
+  const q = state.q.trim();
+  if (q && !savedWords.includes(q)) {
+    const add = document.createElement("button"); add.className = "chip add";
+    add.textContent = `＋「${q}」を登録`;
+    add.onclick = () => { savedWords = [...savedWords, q].slice(-12); saveWords(); render(); };
+    box.appendChild(add);
+  }
+  if (!box.children.length) {
+    const n = document.createElement("small"); n.textContent = "キーワードを入れると、ここから登録できます"; box.appendChild(n);
+  }
+}
+
 let moreObserver = null;
 function render() {
   if (moreObserver) { moreObserver.disconnect(); moreObserver = null; }
@@ -631,14 +838,18 @@ function render() {
   for (const b of $("bottomNav").children) b.classList.toggle("on", snsOpen ? b.dataset.v === "sns" : b.dataset.v === state.view);
   if (state.view === "schedule") { renderSchedule(); return; }
   renderChips();
+  renderSavedEdit();
   const base = baseFiltered();
-  renderTabs(base);
-  const list = state.cat === "all" ? base : base.filter(i => i.cats.includes(state.cat));
+  const allTopics = topicsOf(base);
+  renderTabs(allTopics);
+  let topics = state.cat === "all" ? allTopics : allTopics.filter(t => t.cats.includes(state.cat));
   const main = $("list");
   main.innerHTML = "";
   const board = renderNextBoard();
   if (board) main.appendChild(board);
-  if (!list.length) {
+  const saved = renderSavedRow();
+  if (saved) main.appendChild(saved);
+  if (!topics.length) {
     const empty = document.createElement("div"); empty.className = "empty";
     if (activeFilters().length) {
       empty.append("この条件に合う記事はありません。");
@@ -648,40 +859,30 @@ function render() {
     } else empty.textContent = items.length ? "このカテゴリーの記事はまだありません。" : "記事を読み込んでいます…";
     main.appendChild(empty);
   }
-  for (const i of list.slice(0, state.limit)) {
-    const row = document.createElement("article");
-    row.className = "item" + (readSet.has(i.link) ? " read" : "");
-    row.dataset.cat = (state.cat !== "all" && i.cats.includes(state.cat)) ? state.cat : i.cats[0];
-    const body = document.createElement("div");
-    body.className = "body";
-    const meta = document.createElement("div");
-    meta.className = "meta";
-    const src = document.createElement("span"); src.className = "src"; src.textContent = i.source; meta.appendChild(src);
-    if (state.cat === "all" || i.cats.length > 1)
-      for (const c of i.cats) { const t = document.createElement("span"); t.className = "tag"; t.dataset.cat = c; t.textContent = CAT_LABEL[c]; meta.appendChild(t); }
-    const tm = document.createElement("span"); tm.textContent = ago(i.date);
-    if (i.date) tm.title = i.date.toLocaleString("ja-JP");
-    meta.appendChild(tm);
-    if (prevVisit && i.date && i.date > prevVisit && !readSet.has(i.link)) {
-      const nw = document.createElement("span"); nw.className = "new"; nw.textContent = "新着"; meta.appendChild(nw);
-    }
-    const a = document.createElement("a");
-    a.className = "title"; a.href = i.link; a.target = "_blank"; a.rel = "noopener"; a.textContent = i.title;
-    a.onclick = () => { readSet.add(i.link); store.set("msr.read", [...readSet].slice(-3000)); row.classList.add("read"); };
-    const d = document.createElement("div"); d.className = "desc"; d.textContent = i.desc;
-    body.append(meta, a, d);
-    row.appendChild(body);
-    if (i.img && /^https?:/.test(i.img)) {
-      const img = document.createElement("img");
-      img.className = "thumb"; img.loading = "lazy"; img.src = i.img; img.alt = ""; img.referrerPolicy = "no-referrer";
-      img.onerror = () => img.remove();
-      row.appendChild(img);
-    }
-    main.appendChild(row);
+  // いま話題: 24 時間以内に 3 サイト以上が書いている話題（多い順に 3 つ）
+  const recent = t => t.items.filter(i => i.date && Date.now() - i.date < 24 * 3600e3).length;
+  const hot = topics.filter(t => recent(t) >= 3)
+    .sort((a, b) => recent(b) - recent(a) || b.lead.date - a.lead.date).slice(0, 3);
+  if (hot.length) {
+    const sec = document.createElement("section"); sec.className = "hot";
+    const h = document.createElement("h2"); h.textContent = "いま話題"; sec.appendChild(h);
+    for (const t of hot) sec.appendChild(topicRow(t, true));
+    main.appendChild(sec);
+    topics = topics.filter(t => !hot.includes(t));
   }
-  if (list.length > state.limit) {
+  let lastDay = null;
+  for (const t of topics.slice(0, state.limit)) {
+    const day = t.lead.date ? fmtYmd.format(t.lead.date) : null;
+    if (day && day !== lastDay) {
+      const d = document.createElement("h3"); d.className = "day"; d.textContent = dayLabel(day);
+      main.appendChild(d);
+      lastDay = day;
+    }
+    main.appendChild(topicRow(t));
+  }
+  if (topics.length > state.limit) {
     const m = document.createElement("button");
-    m.className = "more"; m.textContent = `さらに表示（残り ${list.length - state.limit} 件）`;
+    m.className = "more"; m.textContent = `さらに表示（残り ${topics.length - state.limit} 件）`;
     m.onclick = () => { state.limit += 60; render(); };
     main.appendChild(m);
     // 下までスクロールしたら自動で続きを出す
