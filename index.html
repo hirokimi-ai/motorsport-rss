@@ -85,6 +85,18 @@ header { position: sticky; top: 0; z-index: 5; background: var(--surface); borde
 .filter-btn .count { font-family: var(--num); background: var(--accent); color: #fff; border-radius: 999px; min-width: 18px; height: 18px;
   font-size: 12px; display: grid; place-items: center; padding: 0 5px; }
 body.view-schedule .filter-btn, body.view-schedule .chips { display: none; }
+.filter-btn[aria-pressed="true"] { background: var(--text); color: var(--surface); border-color: var(--text); }
+
+/* コンパクト表示: 画像と要約を出さず、見出しを詰めて並べる */
+body.compact .item { padding: 9px 0 9px 14px; gap: 10px; }
+body.compact .item::before { top: 11px; bottom: 11px; width: 3px; }
+body.compact .item .thumb, body.compact .item .desc { display: none; }
+body.compact .item a.title { font-size: 15px; font-weight: 600; margin: 2px 0 0; line-height: 1.4;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+body.compact .item.read a.title { font-weight: 400; }
+body.compact .meta { font-size: 11px; gap: 6px; }
+body.compact .also { margin-top: 2px; font-size: 11px; }
+body.compact .day { padding-top: 12px; }
 
 /* 絞り込みパネル */
 .filters { display: none; max-width: var(--maxw); margin: 0 auto; padding: 12px 16px 14px; gap: 12px 20px; flex-wrap: wrap; align-items: flex-end;
@@ -128,6 +140,23 @@ main { min-width: 0; padding: 6px 0 64px; }
 .nb-count small { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
 .nb-count b { font-family: var(--num); font-variant-numeric: tabular-nums; font-size: 34px; font-weight: 700; letter-spacing: .01em; color: var(--c); }
 .nb-count b.live { font-size: 22px; }
+.nb-toggle { grid-column: 1 / -1; justify-self: start; margin-top: 6px; border: 0; background: none; padding: 2px 0;
+  font-size: 12px; font-weight: 600; color: var(--c); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.nb-toggle::after { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+.next-board.open .nb-toggle::after { transform: translateY(1px) rotate(-135deg); }
+.nb-detail { display: none; grid-column: 1 / -1; cursor: default; }
+.next-board.open .nb-detail { display: block; }
+.nb-sessions { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--line); max-width: 560px; }
+.nb-sessions li { display: grid; grid-template-columns: 4.5em 1fr auto; gap: 10px; align-items: baseline;
+  padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.nb-sessions li b { font-weight: 600; }
+.nb-sessions li.race b, .nb-sessions li.race .num { color: var(--c); font-weight: 700; }
+.nb-sessions li.past { opacity: .45; }
+.nb-sessions .st { font-size: 12px; color: var(--muted); }
+.nb-sessions .st.live { color: var(--accent); font-weight: 700; }
+.nb-detail .bc-chips { margin-top: 10px; }
+.nb-more { display: inline-block; margin-top: 10px; font-size: 13px; color: var(--muted); }
 
 /* 記事 */
 .item { position: relative; display: flex; gap: 16px; padding: 14px 0 14px 16px; border-bottom: 1px solid var(--line); }
@@ -295,6 +324,7 @@ main { min-width: 0; padding: 6px 0 64px; }
   .hot { padding: 2px 12px 0; }
   .hot .thumb { width: 72px; height: 52px; }
   .hot .item a.title { font-size: 15px; }
+  #densityBtn { display: none; }  /* スマホでは絞り込みシートの中で切り替える */
   .desc { display: none; }
   .item a.title { font-size: 16px; }
   .next-board { grid-template-columns: 1fr auto; padding: 12px 14px; gap: 2px 12px; }
@@ -320,6 +350,10 @@ main { min-width: 0; padding: 6px 0 64px; }
   <div class="msg" id="msg" role="status"></div>
   <div class="navrow">
     <nav id="tabs" aria-label="カテゴリー"></nav>
+    <button id="densityBtn" class="filter-btn" aria-pressed="false" title="見出しだけのコンパクト表示に切り替え">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h16M4 20h16"/></svg>
+      <span class="label">コンパクト</span>
+    </button>
     <button id="filterBtn" class="filter-btn" aria-expanded="false" aria-controls="filters" title="絞り込み・検索（/ キー）">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
       <span class="label">絞り込み</span><span id="filterCount" class="count" hidden></span>
@@ -333,6 +367,7 @@ main { min-width: 0; padding: 6px 0 64px; }
     </div>
     <label class="field"><span>サイト</span><select id="source"></select></label>
     <label class="chk"><input type="checkbox" id="hideRead"> 既読を隠す</label>
+    <label class="chk"><input type="checkbox" id="compactChk"> コンパクト表示（見出しだけ）</label>
     <div class="actions">
       <button id="markAll" class="ghost" title="いま表示している記事をすべて既読にする">すべて既読にする</button>
       <button id="filterDone" class="ghost primary">閉じる</button>
@@ -388,7 +423,7 @@ const store = {
 const state = {
   view: store.get("msr.view", "news"),
   cat: store.get("msr.cat", "all"), lang: store.get("msr.lang", "all"), source: "all", q: "",
-  hideRead: store.get("msr.hideRead", false), limit: 60,
+  hideRead: store.get("msr.hideRead", false), compact: store.get("msr.compact", false), limit: 60,
 };
 const readSet = new Set(store.get("msr.read", []));
 // 前回ページを離れた時刻。これより新しい未読の記事に「新着」を付ける
@@ -648,7 +683,10 @@ function openFilters(open, focusSearch) {
 // ---- 次のレース（ニュース画面の上のカウントダウン） ----
 function nextRace() {
   const now = Date.now();
-  const events = scheduleEvents().filter(e => state.cat === "all" || e.series === state.cat);
+  // 終了日は現地の日付なので、日本時間では翌日の未明に決勝があることもある。前日に終わったイベントも見る
+  const yesterday = fmtYmd.format(new Date(now - 86400000));
+  const events = ((window.SCHEDULE_DATA && window.SCHEDULE_DATA.events) || [])
+    .filter(e => e.end >= yesterday && (state.cat === "all" || e.series === state.cat));
   for (const e of events) {
     const sessions = (e.sessions || []).map(s => ({ ...s, t: new Date(s.time).getTime() }));
     if (sessions.length) {
@@ -657,6 +695,7 @@ function nextRace() {
       const next = sessions.find(s => s.t + 3600000 > now) || race;  // 走行中のセッションも「次」に含める
       return { e, race, next };
     }
+    if (e.end < todayJST()) continue;  // 時刻のないイベントは、日本時間の今日以降に終わるものだけ
     return { e };
   }
   return null;
@@ -674,10 +713,11 @@ function renderNextBoard() {
   const n = nextRace();
   if (!n) return null;
   const { e, race, next } = n;
-  const a = document.createElement("a");
-  a.className = "next-board"; a.dataset.cat = e.series; a.href = "#schedule";
-  a.title = "日程・配信を見る";
-  a.onclick = ev => { ev.preventDefault(); setView("schedule"); };
+  // 押すと週末の全セッション（日本時間）と配信先を開く。開いた状態は次回も保つ
+  const a = document.createElement("section");
+  a.className = "next-board"; a.dataset.cat = e.series;
+  const open = store.get("msr.nbOpen", false);
+  a.classList.toggle("open", open);
   const label = document.createElement("div"); label.className = "nb-label";
   const tag = document.createElement("span"); tag.className = "tag"; tag.dataset.cat = e.series; tag.textContent = SERIES_LABEL[e.series];
   label.append("次のレース", tag);
@@ -697,15 +737,66 @@ function renderNextBoard() {
     small.textContent = "開幕まで";
   }
   cd.append(small, big);
-  a.append(label, name, when, cd);
+  const toggle = document.createElement("button");
+  toggle.className = "nb-toggle"; toggle.setAttribute("aria-expanded", open);
+  toggle.textContent = open ? "閉じる" : (race ? "週末の日程と配信先" : "配信先");
+  a.append(label, name, when, cd, toggle, nextBoardDetail(e, race));
+  a.onclick = ev => {
+    if (ev.target.closest("a, .nb-detail")) return;  // 配信サービスのリンクや日程の行はそのまま
+    store.set("msr.nbOpen", !open);
+    render();
+    document.querySelector(".nb-toggle")?.focus({ preventScroll: true });  // キーボードで操作していても位置を失わない
+  };
   tickNextBoard(big);
   return a;
+}
+
+function nextBoardDetail(e, race) {
+  const box = document.createElement("div"); box.className = "nb-detail";
+  const now = Date.now();
+  if (race) {
+    const ul = document.createElement("ul"); ul.className = "nb-sessions";
+    for (const x of e.sessions) {
+      const t = new Date(x.time).getTime();
+      const li = document.createElement("li");
+      if (x.name === "決勝") li.className = "race";
+      const st = document.createElement("span"); st.className = "st";
+      if (t + 2 * 3600000 < now) { li.classList.add("past"); st.textContent = "終了"; }
+      else if (t <= now) { st.textContent = "走行中"; st.classList.add("live"); }
+      else {
+        const h = Math.floor((t - now) / 3600000);
+        st.textContent = h < 24 ? `あと ${h} 時間` : `あと ${Math.floor(h / 24)} 日`;
+      }
+      const n = document.createElement("b"); n.textContent = x.name;
+      const w = document.createElement("span"); w.className = "num"; w.textContent = fmtSession.format(new Date(t));
+      li.append(n, w, st);
+      ul.appendChild(li);
+    }
+    box.appendChild(ul);
+  }
+  const bcs = window.SCHEDULE_DATA && window.SCHEDULE_DATA.broadcasts[e.series];
+  if (bcs && bcs.length) {
+    const chips = document.createElement("div"); chips.className = "bc-chips";
+    const l = document.createElement("span"); l.textContent = "配信";
+    chips.append(l, ...broadcastLinks(bcs, false));
+    box.appendChild(chips);
+  }
+  const more = document.createElement("a");
+  more.className = "nb-more"; more.href = "#schedule"; more.textContent = "今後の日程をすべて見る";
+  more.onclick = ev => { ev.preventDefault(); setView("schedule"); };
+  box.appendChild(more);
+  return box;
 }
 
 function tickNextBoard(el) {
   el = el || document.querySelector(".nb-count b");
   if (!el) return;
   const txt = countdownText(Number(el.dataset.t));
+  // セッションが始まって 1 時間たったら、次のセッションに切り替える
+  if (!txt && Date.now() > Number(el.dataset.t) + 3600000) {
+    const board = el.closest(".next-board"), fresh = renderNextBoard();
+    if (board && fresh) { board.replaceWith(fresh); return; }
+  }
   el.textContent = txt || "走行中";
   el.classList.toggle("live", !txt);
 }
@@ -1322,7 +1413,7 @@ function reloadData(manual) {
 function reloadSchedule() {
   const s = document.createElement("script");
   s.src = "schedule.js?t=" + Date.now();
-  s.onload = () => { s.remove(); if (state.view === "schedule") render(); };
+  s.onload = () => { s.remove(); if (!document.body.classList.contains("filters-open")) render(); };  // 次のレースの欄も新しい日程で描き直す
   s.onerror = () => s.remove();
   document.head.appendChild(s);
 }
@@ -1354,6 +1445,18 @@ if (!load()) {
   }
   $("source").onchange = e => { state.source = e.target.value; render(); };
   $("q").oninput = e => { state.q = e.target.value; state.limit = 60; render(); };
+  const applyDensity = () => {
+    document.body.classList.toggle("compact", state.compact);
+    $("densityBtn").setAttribute("aria-pressed", state.compact);
+    $("compactChk").checked = state.compact;
+  };
+  const setDensity = v => {
+    state.compact = v; store.set("msr.compact", v); applyDensity();
+    flash(v ? "コンパクト表示にしました" : "画像つきの表示に戻しました");
+  };
+  applyDensity();
+  $("densityBtn").onclick = () => setDensity(!state.compact);
+  $("compactChk").onchange = e => setDensity(e.target.checked);
   $("hideRead").checked = state.hideRead;
   $("hideRead").onchange = e => { state.hideRead = e.target.checked; store.set("msr.hideRead", state.hideRead); render(); };
   for (const b of $("view").children) {
