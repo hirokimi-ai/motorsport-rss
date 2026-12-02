@@ -2,6 +2,7 @@
 
 F1（Jolpica F1 API）と MotoGP（MotoGP 公式 API）はセッション時刻まで自動で取得し、
 それ以外のシリーズは schedule-manual.json の日程を使う。
+F1 のドライバー・コンストラクターのランキングも同じ API から取得して入れる。
 使い方: python3 fetch_schedule.py   （fetch.sh から呼ばれる）
 """
 import json
@@ -37,6 +38,66 @@ MOTOGP_NAMES = {
     "PORTUGAL": "ポルトガル", "VALENCIA": "バレンシア", "KAZAKHSTAN": "カザフスタン", "INDIA": "インド",
     "EMILIA-ROMAGNA": "エミリア・ロマーニャ", "THE UNITED STATES": "アメリカ", "UNITED STATES": "アメリカ", "CATALONIA": "カタルーニャ",
 }
+
+
+# ランキングに出す日本語表記（ない場合は英語の姓・チーム名のまま）
+F1_DRIVERS_JA = {
+    "antonelli": "アントネッリ", "max_verstappen": "フェルスタッペン", "russell": "ラッセル", "hamilton": "ハミルトン",
+    "norris": "ノリス", "leclerc": "ルクレール", "piastri": "ピアストリ", "hadjar": "ハジャー", "lawson": "ローソン",
+    "gasly": "ガスリー", "arvid_lindblad": "リンドブラッド", "colapinto": "コラピント", "bearman": "ベアマン",
+    "bortoleto": "ボルトレート", "hulkenberg": "ヒュルケンベルグ", "sainz": "サインツ", "ocon": "オコン",
+    "alonso": "アロンソ", "albon": "アルボン", "tsunoda": "角田裕毅", "ryo_hirakawa": "平川亮", "stroll": "ストロール",
+    "bottas": "ボッタス", "perez": "ペレス", "rafael_camara": "カマラ", "doohan": "ドゥーハン",
+}
+F1_TEAMS_JA = {
+    "mercedes": "メルセデス", "ferrari": "フェラーリ", "red_bull": "レッドブル", "mclaren": "マクラーレン",
+    "rb": "レーシングブルズ", "alpine": "アルピーヌ", "haas": "ハース", "audi": "アウディ", "sauber": "ザウバー",
+    "williams": "ウィリアムズ", "aston_martin": "アストンマーティン", "cadillac": "キャデラック",
+}
+
+
+def _num(v, kind=float):
+    """数字でない値（"-" や "D"＝失格など）や欠けている値は None にする"""
+    try:
+        return kind(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def f1_standings():
+    """F1 の最新ランキング（ドライバー・コンストラクター）。
+    新しいシーズンでまだ結果がないときは、前のシーズンの最終ランキングを使う"""
+    try:
+        for season in ("current", str(NOW.year - 1)):
+            base = f"https://api.jolpi.ca/ergast/f1/{season}"
+            dl = get_json(f"{base}/driverstandings/")["MRData"]["StandingsTable"]["StandingsLists"]
+            if dl:
+                cl = get_json(f"{base}/constructorstandings/")["MRData"]["StandingsTable"]["StandingsLists"]
+                break
+        else:
+            return None
+        team = lambda c: F1_TEAMS_JA.get(c.get("constructorId"), (c.get("name") or "").replace(" F1 Team", ""))
+        drivers = []
+        for x in dl[0].get("DriverStandings", []):
+            d = x.get("Driver", {})
+            drivers.append({
+                "pos": _num(x.get("position"), int),
+                "name": F1_DRIVERS_JA.get(d.get("driverId"), d.get("familyName", "")),
+                "nameEn": f'{d.get("givenName", "")} {d.get("familyName", "")}'.strip(),
+                "team": team(x["Constructors"][-1]) if x.get("Constructors") else "",
+                "points": _num(x.get("points")) or 0.0,
+                "wins": _num(x.get("wins"), int) or 0,
+            })
+        teams = [{
+            "pos": _num(x.get("position"), int),
+            "name": team(x.get("Constructor", {})),
+            "points": _num(x.get("points")) or 0.0,
+            "wins": _num(x.get("wins"), int) or 0,
+        } for x in (cl[0].get("ConstructorStandings", []) if cl else [])]
+        return {"season": dl[0]["season"], "round": _num(dl[0].get("round"), int) or 0, "drivers": drivers, "teams": teams}
+    except Exception as e:
+        print(f"  ✗ F1 ランキング: {e}", file=sys.stderr)
+        return None
 
 
 def get_json(url):
@@ -156,6 +217,9 @@ def main():
         "sources": manual["sources"],
         "events": events,
     }
+    f1 = f1_standings()
+    if f1:
+        out["standings"] = {"f1": f1}
     path = os.path.join(HERE, "schedule.js")
     with open(path + ".tmp", "w", encoding="utf-8") as f:
         f.write("window.SCHEDULE_DATA=" + json.dumps(out, ensure_ascii=False) + ";\n")
